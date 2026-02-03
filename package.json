@@ -1,0 +1,14 @@
+{
+  "name": "stats",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "analyze": "node analyze.js"
+  },
+  "dependencies": {
+    "crawler-user-agents": "^1.0.147",
+    "glob": "^11.0.0",
+    "maxmind": "^4.3.23",
+    "ua-parser-js": "^2.0.0"
+  }
+}

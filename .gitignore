@@ -1,0 +1,9 @@
+node_modules/
+.claude/
+# Generated files
+report.json
+report.html
+# GeoIP databases (large, downloaded on demand)
+*.mmdb
+# Logs (fetched from server)
+logs/
