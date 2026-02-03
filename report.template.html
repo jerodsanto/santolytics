@@ -217,7 +217,8 @@
       .geo-table-container table {
         font-size: 0.9rem;
       }
-      .geo-table-container td, .geo-table-container th {
+      .geo-table-container td,
+      .geo-table-container th {
         padding: 8px 12px;
       }
       .flag {
@@ -282,13 +283,15 @@
               <button class="filter-btn" data-period="day">Today</button>
               <button class="filter-btn" data-period="week">This Week</button>
               <button class="filter-btn" data-period="month">This Month</button>
-              <button class="filter-btn active" data-period="all">All Time</button>
+              <button class="filter-btn active" data-period="all">
+                All Time
+              </button>
             </div>
             <div class="date-picker-row">
               <label>From</label>
-              <input type="date" class="date-input" id="startDate">
+              <input type="date" class="date-input" id="startDate" />
               <label>To</label>
-              <input type="date" class="date-input" id="endDate">
+              <input type="date" class="date-input" id="endDate" />
             </div>
           </div>
         </div>
@@ -406,14 +409,20 @@
             const d = new Date(today);
             d.setDate(d.getDate() - 6);
             const start = d.toISOString().slice(0, 10);
-            return { start: start < earliestDate ? earliestDate : start, end: today };
+            return {
+              start: start < earliestDate ? earliestDate : start,
+              end: today,
+            };
           }
           if (period === "month") {
             // Last 30 days
             const d = new Date(today);
             d.setDate(d.getDate() - 29);
             const start = d.toISOString().slice(0, 10);
-            return { start: start < earliestDate ? earliestDate : start, end: today };
+            return {
+              start: start < earliestDate ? earliestDate : start,
+              end: today,
+            };
           }
           return { start: earliestDate, end: latestDate };
         };
@@ -433,7 +442,7 @@
             countries: {},
             notFound: {},
             dailyData: [], // For chart (multi-day)
-            hourlyData: isSingleDay ? [] : null // For chart (single day)
+            hourlyData: isSingleDay ? [] : null, // For chart (single day)
           };
 
           for (const [date, day] of Object.entries(data.days)) {
@@ -445,9 +454,8 @@
               result.dailyData.push({
                 date,
                 visitors: day.visitors,
-                hits: day.hits
+                hits: day.hits,
               });
-
 
               // Merge maps
               for (const [page, count] of Object.entries(day.pages || {})) {
@@ -456,20 +464,29 @@
               for (const [ref, count] of Object.entries(day.referrers || {})) {
                 result.referrers[ref] = (result.referrers[ref] || 0) + count;
               }
-              for (const [ref, pages] of Object.entries(day.referrerPages || {})) {
+              for (const [ref, pages] of Object.entries(
+                day.referrerPages || {},
+              )) {
                 if (!result.referrerPages[ref]) result.referrerPages[ref] = {};
                 for (const [page, count] of Object.entries(pages)) {
-                  result.referrerPages[ref][page] = (result.referrerPages[ref][page] || 0) + count;
+                  result.referrerPages[ref][page] =
+                    (result.referrerPages[ref][page] || 0) + count;
                 }
               }
-              for (const [browser, count] of Object.entries(day.browsers || {})) {
-                result.browsers[browser] = (result.browsers[browser] || 0) + count;
+              for (const [browser, count] of Object.entries(
+                day.browsers || {},
+              )) {
+                result.browsers[browser] =
+                  (result.browsers[browser] || 0) + count;
               }
               for (const [os, count] of Object.entries(day.os || {})) {
                 result.os[os] = (result.os[os] || 0) + count;
               }
-              for (const [country, count] of Object.entries(day.countries || {})) {
-                result.countries[country] = (result.countries[country] || 0) + count;
+              for (const [country, count] of Object.entries(
+                day.countries || {},
+              )) {
+                result.countries[country] =
+                  (result.countries[country] || 0) + count;
               }
               for (const [path, count] of Object.entries(day.notFound || {})) {
                 result.notFound[path] = (result.notFound[path] || 0) + count;
@@ -485,11 +502,15 @@
             const offsetHours = Math.round(offsetMinutes / 60);
 
             // Get today and yesterday's UTC data
-            const todayUtc = data.days[endDate]?.hours || Array(24).fill({ visitors: 0, hits: 0 });
+            const todayUtc =
+              data.days[endDate]?.hours ||
+              Array(24).fill({ visitors: 0, hits: 0 });
             const yesterdayDate = new Date(endDate + "T00:00:00Z");
             yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
             const yesterdayKey = yesterdayDate.toISOString().slice(0, 10);
-            const yesterdayUtc = data.days[yesterdayKey]?.hours || Array(24).fill({ visitors: 0, hits: 0 });
+            const yesterdayUtc =
+              data.days[yesterdayKey]?.hours ||
+              Array(24).fill({ visitors: 0, hits: 0 });
 
             // Build 48-hour UTC timeline: yesterday hours 0-23, then today hours 0-23
             const utcTimeline = [...yesterdayUtc, ...todayUtc];
@@ -507,16 +528,21 @@
             const currentPos = 24 + currentUtcHour;
 
             // Take 24 hours ending at current position (inclusive of current hour)
-            const last24Utc = utcTimeline.slice(currentPos - 23, currentPos + 1);
+            const last24Utc = utcTimeline.slice(
+              currentPos - 23,
+              currentPos + 1,
+            );
 
             // Label each hour with its local time
             result.hourlyData = last24Utc.map((h, i) => {
               const hoursAgo = 23 - i;
-              const labelDate = new Date(now.getTime() - hoursAgo * 60 * 60 * 1000);
+              const labelDate = new Date(
+                now.getTime() - hoursAgo * 60 * 60 * 1000,
+              );
               return {
                 hour: labelDate.getHours(),
                 visitors: h.visitors,
-                hits: h.hits
+                hits: h.hits,
               };
             });
           }
@@ -533,24 +559,57 @@
 
         // Country code to name mapping (common ones)
         const countryNames = {
-          US: "United States", GB: "United Kingdom", DE: "Germany", FR: "France",
-          CA: "Canada", AU: "Australia", JP: "Japan", IN: "India", BR: "Brazil",
-          NL: "Netherlands", SE: "Sweden", IT: "Italy", ES: "Spain", PL: "Poland",
-          CH: "Switzerland", AT: "Austria", BE: "Belgium", DK: "Denmark", NO: "Norway",
-          FI: "Finland", IE: "Ireland", NZ: "New Zealand", SG: "Singapore", HK: "Hong Kong",
-          KR: "South Korea", CN: "China", RU: "Russia", MX: "Mexico", AR: "Argentina",
-          ZA: "South Africa", PT: "Portugal", CZ: "Czech Republic", RO: "Romania",
-          UA: "Ukraine", IL: "Israel", TW: "Taiwan", TH: "Thailand", MY: "Malaysia",
-          ID: "Indonesia", PH: "Philippines", VN: "Vietnam", Unknown: "Unknown"
+          US: "United States",
+          GB: "United Kingdom",
+          DE: "Germany",
+          FR: "France",
+          CA: "Canada",
+          AU: "Australia",
+          JP: "Japan",
+          IN: "India",
+          BR: "Brazil",
+          NL: "Netherlands",
+          SE: "Sweden",
+          IT: "Italy",
+          ES: "Spain",
+          PL: "Poland",
+          CH: "Switzerland",
+          AT: "Austria",
+          BE: "Belgium",
+          DK: "Denmark",
+          NO: "Norway",
+          FI: "Finland",
+          IE: "Ireland",
+          NZ: "New Zealand",
+          SG: "Singapore",
+          HK: "Hong Kong",
+          KR: "South Korea",
+          CN: "China",
+          RU: "Russia",
+          MX: "Mexico",
+          AR: "Argentina",
+          ZA: "South Africa",
+          PT: "Portugal",
+          CZ: "Czech Republic",
+          RO: "Romania",
+          UA: "Ukraine",
+          IL: "Israel",
+          TW: "Taiwan",
+          TH: "Thailand",
+          MY: "Malaysia",
+          ID: "Indonesia",
+          PH: "Philippines",
+          VN: "Vietnam",
+          Unknown: "Unknown",
         };
 
         // Convert country code to flag emoji
         const countryToFlag = (code) => {
-          if (!code || code === 'Unknown' || code.length !== 2) return '';
+          if (!code || code === "Unknown" || code.length !== 2) return "";
           const codePoints = code
             .toUpperCase()
-            .split('')
-            .map(char => 127397 + char.charCodeAt(0));
+            .split("")
+            .map((char) => 127397 + char.charCodeAt(0));
           return String.fromCodePoint(...codePoints);
         };
 
@@ -565,22 +624,25 @@
 
           if (hourlyData && hourlyData.length > 0) {
             // Hourly view - data is already in local timezone order (last 24 hours)
-            labels = hourlyData.map(h => {
+            labels = hourlyData.map((h) => {
               const hour = h.hour;
-              const ampm = hour >= 12 ? 'pm' : 'am';
+              const ampm = hour >= 12 ? "pm" : "am";
               const hour12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
               return `${hour12}${ampm}`;
             });
-            visitorCounts = hourlyData.map(h => h.visitors);
-            hitCounts = hourlyData.map(h => h.hits);
+            visitorCounts = hourlyData.map((h) => h.visitors);
+            hitCounts = hourlyData.map((h) => h.hits);
           } else {
             // Daily view for multi-day range
-            labels = dailyData.map(d => {
+            labels = dailyData.map((d) => {
               const date = new Date(d.date + "T00:00:00");
-              return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+              return date.toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+              });
             });
-            visitorCounts = dailyData.map(d => d.visitors);
-            hitCounts = dailyData.map(d => d.hits);
+            visitorCounts = dailyData.map((d) => d.visitors);
+            hitCounts = dailyData.map((d) => d.hits);
           }
 
           if (visitorsChart) visitorsChart.destroy();
@@ -617,18 +679,29 @@
         };
 
         const renderBrowsersChart = (browsers) => {
-          const browserData = sortedEntries(browsers, 6).filter(([name]) => name !== "Unknown");
+          const browserData = sortedEntries(browsers, 6).filter(
+            ([name]) => name !== "Unknown",
+          );
           if (browsersChart) browsersChart.destroy();
 
           browsersChart = new Chart(document.getElementById("browsersChart"), {
             type: "doughnut",
             data: {
               labels: browserData.map(([name]) => name),
-              datasets: [{
-                data: browserData.map(([, count]) => count),
-                backgroundColor: ["#667eea", "#764ba2", "#f093fb", "#f5576c", "#4facfe", "#00f2fe"],
-                borderWidth: 0,
-              }],
+              datasets: [
+                {
+                  data: browserData.map(([, count]) => count),
+                  backgroundColor: [
+                    "#667eea",
+                    "#764ba2",
+                    "#f093fb",
+                    "#f5576c",
+                    "#4facfe",
+                    "#00f2fe",
+                  ],
+                  borderWidth: 0,
+                },
+              ],
             },
             options: {
               responsive: true,
@@ -641,27 +714,38 @@
                       const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                       const pct = Math.round((ctx.raw / total) * 100);
                       return `${ctx.label}: ${fmt(ctx.raw)} (${pct}%)`;
-                    }
-                  }
-                }
+                    },
+                  },
+                },
               },
             },
           });
         };
 
         const renderOSChart = (os) => {
-          const osData = sortedEntries(os, 6).filter(([name]) => name !== "Unknown");
+          const osData = sortedEntries(os, 6).filter(
+            ([name]) => name !== "Unknown",
+          );
           if (osChart) osChart.destroy();
 
           osChart = new Chart(document.getElementById("osChart"), {
             type: "doughnut",
             data: {
               labels: osData.map(([name]) => name),
-              datasets: [{
-                data: osData.map(([, count]) => count),
-                backgroundColor: ["#667eea", "#764ba2", "#f093fb", "#f5576c", "#4facfe", "#00f2fe"],
-                borderWidth: 0,
-              }],
+              datasets: [
+                {
+                  data: osData.map(([, count]) => count),
+                  backgroundColor: [
+                    "#667eea",
+                    "#764ba2",
+                    "#f093fb",
+                    "#f5576c",
+                    "#4facfe",
+                    "#00f2fe",
+                  ],
+                  borderWidth: 0,
+                },
+              ],
             },
             options: {
               responsive: true,
@@ -674,9 +758,9 @@
                       const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                       const pct = Math.round((ctx.raw / total) * 100);
                       return `${ctx.label}: ${fmt(ctx.raw)} (${pct}%)`;
-                    }
-                  }
-                }
+                    },
+                  },
+                },
               },
             },
           });
@@ -710,8 +794,10 @@
               const state = JSON.parse(saved);
               // Validate dates are within available range
               if (state.start && state.end) {
-                state.start = state.start < earliestDate ? earliestDate : state.start;
-                state.start = state.start > latestDate ? latestDate : state.start;
+                state.start =
+                  state.start < earliestDate ? earliestDate : state.start;
+                state.start =
+                  state.start > latestDate ? latestDate : state.start;
                 state.end = state.end < earliestDate ? earliestDate : state.end;
                 state.end = state.end > latestDate ? latestDate : state.end;
               }
@@ -727,7 +813,9 @@
           const end = endDateInput.value;
           if (start && end && start <= end) {
             // Clear active state from preset buttons
-            document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+            document
+              .querySelectorAll(".filter-btn")
+              .forEach((b) => b.classList.remove("active"));
             // Render with custom range
             const agg = aggregateData(start, end);
             renderDashboardWithData(start, end, agg);
@@ -739,7 +827,11 @@
           // Update header date range
           const formatDate = (d) => {
             const date = new Date(d + "T00:00:00");
-            return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+            return date.toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            });
           };
           document.getElementById("dateRange").textContent =
             startDate === endDate
@@ -751,15 +843,21 @@
             { value: fmt(agg.visitorDays), label: "Visitor Sessions" },
             { value: fmt(agg.hits), label: "Page Views" },
             { value: fmtBytes(agg.bytes), label: "Bandwidth" },
-            { value: "~" + fmt(data.rss_subscribers || 0), label: "RSS Subscribers" },
+            {
+              value: "~" + fmt(data.rss_subscribers || 0),
+              label: "RSS Subscribers",
+            },
           ];
           document.getElementById("statsGrid").innerHTML = stats
-            .map(s => `
+            .map(
+              (s) => `
               <div class="stat-card">
                 <div class="value">${s.value}</div>
                 <div class="label">${s.label}</div>
               </div>
-            `).join("");
+            `,
+            )
+            .join("");
 
           // Visitors chart (hourly for single day, daily for multi-day)
           renderVisitorsChart(agg.dailyData, agg.hourlyData);
@@ -770,13 +868,17 @@
           document.getElementById("pagesTable").innerHTML = `
             <thead><tr><th>Page</th><th class="number">Views</th><th class="bar-cell"></th></tr></thead>
             <tbody>
-              ${pages.map(([page, hits]) => `
+              ${pages
+                .map(
+                  ([page, hits]) => `
                 <tr>
                   <td class="url" title="${page}">${page}</td>
                   <td class="number">${fmt(hits)}</td>
                   <td class="bar-cell"><div class="bar" style="width: ${(hits / maxPageHits) * 100}%"></div></td>
                 </tr>
-              `).join("")}
+              `,
+                )
+                .join("")}
             </tbody>
           `;
 
@@ -786,13 +888,17 @@
           document.getElementById("referrersTable").innerHTML = `
             <thead><tr><th>Referrer</th><th class="number">Visits</th><th class="bar-cell"></th></tr></thead>
             <tbody>
-              ${referrers.map(([ref, hits]) => `
+              ${referrers
+                .map(
+                  ([ref, hits]) => `
                 <tr>
                   <td class="url" title="${ref}">${ref}</td>
                   <td class="number">${fmt(hits)}</td>
                   <td class="bar-cell"><div class="bar" style="width: ${(hits / maxRefHits) * 100}%"></div></td>
                 </tr>
-              `).join("")}
+              `,
+                )
+                .join("")}
             </tbody>
           `;
 
@@ -800,7 +906,12 @@
           const refPagesList = [];
           for (const [ref, pages] of Object.entries(agg.referrerPages)) {
             for (const [page, hits] of Object.entries(pages)) {
-              if (/\.(png|jpg|jpeg|gif|svg|ico|xml|txt|css|js|woff2?|ttf|eot|webp|mp4|mp3|pdf)$/i.test(page)) continue;
+              if (
+                /\.(png|jpg|jpeg|gif|svg|ico|xml|txt|css|js|woff2?|ttf|eot|webp|mp4|mp3|pdf)$/i.test(
+                  page,
+                )
+              )
+                continue;
               refPagesList.push({ ref, page, hits });
             }
           }
@@ -810,14 +921,18 @@
           document.getElementById("refPagesTable").innerHTML = `
             <thead><tr><th>Referrer</th><th>Landing Page</th><th class="number">Hits</th><th class="bar-cell"></th></tr></thead>
             <tbody>
-              ${topRefPages.map(r => `
+              ${topRefPages
+                .map(
+                  (r) => `
                 <tr>
                   <td class="url" title="${r.ref}">${r.ref}</td>
                   <td class="url" title="${r.page}">${r.page}</td>
                   <td class="number">${fmt(r.hits)}</td>
                   <td class="bar-cell"><div class="bar" style="width: ${(r.hits / maxRefPageHits) * 100}%"></div></td>
                 </tr>
-              `).join("")}
+              `,
+                )
+                .join("")}
             </tbody>
           `;
 
@@ -831,12 +946,24 @@
           geoChart = new Chart(document.getElementById("geoChart"), {
             type: "doughnut",
             data: {
-              labels: topCountries.map(([code]) => `${countryToFlag(code)} ${countryNames[code] || code}`),
-              datasets: [{
-                data: topCountries.map(([, count]) => count),
-                backgroundColor: ["#667eea", "#764ba2", "#f093fb", "#f5576c", "#4facfe", "#00f2fe"],
-                borderWidth: 0,
-              }],
+              labels: topCountries.map(
+                ([code]) =>
+                  `${countryToFlag(code)} ${countryNames[code] || code}`,
+              ),
+              datasets: [
+                {
+                  data: topCountries.map(([, count]) => count),
+                  backgroundColor: [
+                    "#667eea",
+                    "#764ba2",
+                    "#f093fb",
+                    "#f5576c",
+                    "#4facfe",
+                    "#00f2fe",
+                  ],
+                  borderWidth: 0,
+                },
+              ],
             },
             options: {
               responsive: true,
@@ -844,7 +971,7 @@
               plugins: {
                 legend: {
                   position: "bottom",
-                  labels: { boxWidth: 12, padding: 8, font: { size: 11 } }
+                  labels: { boxWidth: 12, padding: 8, font: { size: 11 } },
                 },
                 tooltip: {
                   callbacks: {
@@ -852,9 +979,9 @@
                       const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                       const pct = Math.round((ctx.raw / total) * 100);
                       return `${ctx.label}: ${fmt(ctx.raw)} (${pct}%)`;
-                    }
-                  }
-                }
+                    },
+                  },
+                },
               },
             },
           });
@@ -863,13 +990,17 @@
           document.getElementById("geoTable").innerHTML = `
             <thead><tr><th>Country</th><th class="number">Visitors</th><th class="bar-cell"></th></tr></thead>
             <tbody>
-              ${countries.map(([code, count]) => `
+              ${countries
+                .map(
+                  ([code, count]) => `
                 <tr>
                   <td><span class="flag">${countryToFlag(code)}</span>${countryNames[code] || code}</td>
                   <td class="number">${fmt(count)}</td>
                   <td class="bar-cell"><div class="bar" style="width: ${(count / maxGeoHits) * 100}%"></div></td>
                 </tr>
-              `).join("")}
+              `,
+                )
+                .join("")}
             </tbody>
           `;
 
@@ -883,13 +1014,17 @@
           document.getElementById("notFoundTable").innerHTML = `
             <thead><tr><th>URL</th><th class="number">Hits</th><th class="bar-cell"></th></tr></thead>
             <tbody>
-              ${notFound.map(([path, hits]) => `
+              ${notFound
+                .map(
+                  ([path, hits]) => `
                 <tr>
                   <td class="url" title="${path}">${path}</td>
                   <td class="number">${fmt(hits)}</td>
                   <td class="bar-cell"><div class="bar" style="width: ${(hits / max404Hits) * 100}%"></div></td>
                 </tr>
-              `).join("")}
+              `,
+                )
+                .join("")}
             </tbody>
           `;
         };
@@ -907,7 +1042,9 @@
         // Set up filter buttons
         document.querySelectorAll(".filter-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
-            document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+            document
+              .querySelectorAll(".filter-btn")
+              .forEach((b) => b.classList.remove("active"));
             btn.classList.add("active");
             const period = btn.dataset.period;
             renderDashboard(period);
@@ -920,20 +1057,30 @@
         startDateInput.addEventListener("change", () => {
           renderWithCustomRange();
           // Save custom range
-          saveFilterState({ type: "custom", start: startDateInput.value, end: endDateInput.value });
+          saveFilterState({
+            type: "custom",
+            start: startDateInput.value,
+            end: endDateInput.value,
+          });
         });
         endDateInput.addEventListener("change", () => {
           renderWithCustomRange();
           // Save custom range
-          saveFilterState({ type: "custom", start: startDateInput.value, end: endDateInput.value });
+          saveFilterState({
+            type: "custom",
+            start: startDateInput.value,
+            end: endDateInput.value,
+          });
         });
 
         // Show as-of timestamp
         if (data.last_log_time) {
-          document.getElementById("asOf").textContent = `As of ${data.last_log_time}`;
+          document.getElementById("asOf").textContent =
+            `as of ${data.last_log_time}`;
         } else if (data.generated) {
           const genDate = new Date(data.generated);
-          document.getElementById("asOf").textContent = `Generated ${genDate.toLocaleString()}`;
+          document.getElementById("asOf").textContent =
+            `generated ${genDate.toLocaleString()}`;
         }
 
         // Initial render - restore saved state or default to "all"
@@ -941,15 +1088,25 @@
         if (savedState) {
           if (savedState.type === "preset" && savedState.period) {
             // Activate the saved preset button
-            document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
-            const btn = document.querySelector(`.filter-btn[data-period="${savedState.period}"]`);
+            document
+              .querySelectorAll(".filter-btn")
+              .forEach((b) => b.classList.remove("active"));
+            const btn = document.querySelector(
+              `.filter-btn[data-period="${savedState.period}"]`,
+            );
             if (btn) btn.classList.add("active");
             renderDashboard(savedState.period);
-          } else if (savedState.type === "custom" && savedState.start && savedState.end) {
+          } else if (
+            savedState.type === "custom" &&
+            savedState.start &&
+            savedState.end
+          ) {
             // Restore custom date range
             startDateInput.value = savedState.start;
             endDateInput.value = savedState.end;
-            document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+            document
+              .querySelectorAll(".filter-btn")
+              .forEach((b) => b.classList.remove("active"));
             renderWithCustomRange();
           } else {
             renderDashboard("all");

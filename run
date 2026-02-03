@@ -39,7 +39,8 @@ echo "Analyzing logs..."
 ./analyze.js logs/access.log logs/access.log.0 logs/access.log.2* 2>&1 > report.json
 
 # Get timestamp of last log entry (from current access.log, not rotated files)
-LAST_LOG_TIME=$(tail -1 logs/access.log | grep -o '\[.*\]' | tr -d '[]')
+# Use awk to extract just the timestamp field (4th field, between brackets)
+LAST_LOG_TIME=$(tail -1 logs/access.log | awk -F'[][]' '{print $2}')
 # Format the timestamp nicely
 LAST_LOG_FORMATTED=$(echo "$LAST_LOG_TIME" | sed 's/:/ /' | xargs -I {} date -j -f "%d/%b/%Y %H:%M:%S %z" {} "+%a, %b %d at %l:%M %p" 2>/dev/null || echo "$LAST_LOG_TIME")
 
