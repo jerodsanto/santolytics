@@ -295,6 +295,47 @@
           grid-template-columns: 1fr;
         }
       }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #121220;
+          color: #e0e0e0;
+        }
+        .stat-card {
+          background: #1c1c30;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        .stat-card .label {
+          color: #999;
+        }
+        .card {
+          background: #1c1c30;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        .card-header {
+          border-bottom-color: #2a2a40;
+        }
+        .chart-toggle button {
+          border-color: #3a3a50;
+          background: #252540;
+          color: #999;
+        }
+        .chart-toggle button:hover {
+          background: #2a2a45;
+        }
+        th,
+        td {
+          border-bottom-color: #2a2a40;
+        }
+        th {
+          color: #999;
+        }
+        tr:hover {
+          background: #252540;
+        }
+        .date-input {
+          color-scheme: dark;
+        }
+      }
     </style>
   </head>
   <body>
@@ -718,7 +759,7 @@
               maintainAspectRatio: false,
               plugins: { legend: { position: "top" } },
               scales: {
-                y: { beginAtZero: true, grid: { color: "#eee" } },
+                y: { beginAtZero: true, grid: { color: gridColor() } },
                 x: { grid: { display: false } },
               },
             },
@@ -826,6 +867,11 @@
         // LocalStorage keys
         const STORAGE_KEY = "stats-filter";
         const CHART_TYPE_KEY = "stats-chart-type";
+
+        // Dark mode detection
+        const isDark = () =>
+          window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const gridColor = () => (isDark() ? "#2a2a40" : "#eee");
 
         // Chart type state
         let chartType = (() => {
@@ -1203,6 +1249,14 @@
         } else {
           renderDashboard("all");
         }
+        // Re-render visitors chart when OS theme changes (grid color)
+        window
+          .matchMedia("(prefers-color-scheme: dark)")
+          .addEventListener("change", () => {
+            if (lastAgg) {
+              renderVisitorsChart(lastAgg.dailyData, lastAgg.hourlyData);
+            }
+          });
       })();
     </script>
   </body>
