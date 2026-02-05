@@ -330,6 +330,7 @@ function createDayData() {
     referrerPages: new Map(),
     browsers: new Map(),
     os: new Map(),
+    devices: new Map(),
     countries: new Map(),
     notFound: new Map(),
     notFoundReferrers: new Map(),
@@ -434,12 +435,14 @@ class StatsAnalyzer {
       incrementMap(day.referrerPages.get(refHost), entry.path);
     }
 
-    // Browser & OS from user agent
+    // Browser, OS & device from user agent
     const parser = new UAParser(entry.ua);
     const browser = parser.getBrowser().name || 'Unknown';
     const os = parser.getOS().name || 'Unknown';
+    const deviceType = parser.getDevice().type || 'desktop';
     incrementMap(day.browsers, browser);
     incrementMap(day.os, os);
+    incrementMap(day.devices, deviceType);
 
     // Geography
     const country = this.getCountry(entry.ip);
@@ -487,6 +490,7 @@ class StatsAnalyzer {
         referrerPages: mapOfMapsToObject(day.referrerPages),
         browsers: mapToSortedObject(day.browsers),
         os: mapToSortedObject(day.os),
+        devices: mapToSortedObject(day.devices),
         countries: mapToSortedObject(day.countries),
         notFound: mapToSortedObject(day.notFound),
         notFoundReferrers: mapOfMapsToObject(day.notFoundReferrers),

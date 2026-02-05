@@ -424,6 +424,15 @@
 
       <div class="two-col">
         <div class="card">
+          <div class="card-header">Devices</div>
+          <div class="card-body">
+            <div class="chart-container">
+              <canvas id="devicesChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
           <div class="card-header">Browsers</div>
           <div class="card-body">
             <div class="chart-container">
@@ -516,6 +525,7 @@
             referrerPages: {},
             browsers: {},
             os: {},
+            devices: {},
             countries: {},
             notFound: {},
             dailyData: [], // For chart (multi-day)
@@ -558,6 +568,9 @@
               }
               for (const [os, count] of Object.entries(day.os || {})) {
                 result.os[os] = (result.os[os] || 0) + count;
+              }
+              for (const [device, count] of Object.entries(day.devices || {})) {
+                result.devices[device] = (result.devices[device] || 0) + count;
               }
               for (const [country, count] of Object.entries(
                 day.countries || {},
@@ -703,6 +716,7 @@
 
         // Chart instances
         let visitorsChart = null;
+        let devicesChart = null;
         let browsersChart = null;
         let osChart = null;
         let geoChart = null;
@@ -834,6 +848,49 @@
               datasets: [
                 {
                   data: osData.map(([, count]) => count),
+                  backgroundColor: [
+                    "#667eea",
+                    "#764ba2",
+                    "#f093fb",
+                    "#f5576c",
+                    "#4facfe",
+                    "#00f2fe",
+                  ],
+                  borderWidth: 0,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { position: "right" },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                      const pct = Math.round((ctx.raw / total) * 100);
+                      return `${ctx.label}: ${fmt(ctx.raw)} (${pct}%)`;
+                    },
+                  },
+                },
+              },
+            },
+          });
+        };
+
+        const renderDevicesChart = (devices) => {
+          const capitalize = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+          const deviceData = sortedEntries(devices, 6);
+          if (devicesChart) devicesChart.destroy();
+
+          devicesChart = new Chart(document.getElementById("devicesChart"), {
+            type: "doughnut",
+            data: {
+              labels: deviceData.map(([name]) => capitalize(name)),
+              datasets: [
+                {
+                  data: deviceData.map(([, count]) => count),
                   backgroundColor: [
                     "#667eea",
                     "#764ba2",
@@ -1120,6 +1177,7 @@
           `;
 
           // Charts
+          renderDevicesChart(agg.devices);
           renderBrowsersChart(agg.browsers);
           renderOSChart(agg.os);
 
