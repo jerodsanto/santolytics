@@ -252,6 +252,55 @@
       .flag {
         margin-right: 8px;
       }
+      .heatmap-container {
+        overflow-x: auto;
+      }
+      .heatmap {
+        display: grid;
+        grid-template-columns: 40px repeat(24, 1fr);
+        gap: 2px;
+        min-width: 500px;
+      }
+      .heatmap-cell {
+        aspect-ratio: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 9px;
+        border-radius: 3px;
+        min-width: 16px;
+        min-height: 16px;
+      }
+      .heatmap-label {
+        background: transparent !important;
+        font-weight: 500;
+        font-size: 11px;
+        color: #666;
+      }
+      .heatmap-hour-label {
+        color: #999;
+        font-size: 10px;
+      }
+      .heatmap-day-label {
+        justify-content: flex-end;
+        padding-right: 6px;
+        font-size: 11px;
+      }
+      .heatmap-legend {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 16px;
+        font-size: 12px;
+        color: #888;
+        justify-content: center;
+      }
+      .heatmap-legend-bar {
+        height: 10px;
+        width: 120px;
+        background: linear-gradient(to right, rgba(102, 126, 234, 0.1), rgba(102, 126, 234, 0.8), rgba(245, 87, 108, 0.9));
+        border-radius: 3px;
+      }
       @media (max-width: 800px) {
         .geo-layout {
           grid-template-columns: 1fr;
@@ -294,6 +343,17 @@
         .two-col {
           grid-template-columns: 1fr;
         }
+        .heatmap {
+          gap: 1px;
+        }
+        .heatmap-cell {
+          min-width: 12px;
+          min-height: 12px;
+          font-size: 8px;
+        }
+        .heatmap-day-label {
+          font-size: 10px;
+        }
       }
       @media (prefers-color-scheme: dark) {
         body {
@@ -334,6 +394,12 @@
         }
         .date-input {
           color-scheme: dark;
+        }
+        .heatmap-label {
+          color: #999;
+        }
+        .heatmap-hour-label {
+          color: #666;
         }
       }
     </style>
@@ -385,26 +451,40 @@
         </div>
       </div>
 
-      <div class="two-col">
-        <div class="card">
-          <div class="card-header">Top Pages</div>
-          <div class="card-body">
-            <table id="pagesTable"></table>
-          </div>
+      <div class="card">
+        <div class="card-header">Top Pages</div>
+        <div class="card-body">
+          <table id="pagesTable"></table>
         </div>
+      </div>
 
+      <div class="two-col">
         <div class="card">
           <div class="card-header">Top Referrers</div>
           <div class="card-body">
             <table id="referrersTable"></table>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-header">Referrer Landing Pages</div>
+          <div class="card-body">
+            <table id="refPagesTable"></table>
+          </div>
+        </div>
       </div>
 
       <div class="card">
-        <div class="card-header">Referrer Landing Pages</div>
+        <div class="card-header">Traffic Heatmap</div>
         <div class="card-body">
-          <table id="refPagesTable"></table>
+          <div class="heatmap-container">
+            <div class="heatmap" id="heatmap"></div>
+          </div>
+          <div class="heatmap-legend">
+            <span>Low</span>
+            <div class="heatmap-legend-bar"></div>
+            <span>High</span>
+          </div>
         </div>
       </div>
 
@@ -530,7 +610,13 @@
             notFound: {},
             dailyData: [], // For chart (multi-day)
             hourlyData: isSingleDay ? [] : null, // For chart (single day)
+            heatmap: {}, // For hour × day-of-week heatmap
           };
+
+          // Initialize heatmap with zeros
+          for (let dow = 0; dow < 7; dow++) {
+            result.heatmap[dow] = Array(24).fill(0);
+          }
 
           for (const [date, day] of Object.entries(data.days)) {
             if (date >= startDate && date <= endDate) {
@@ -543,6 +629,15 @@
                 visitors: day.visitors,
                 hits: day.hits,
               });
+
+              // Aggregate heatmap by day-of-week
+              const dateObj = new Date(date + "T12:00:00");
+              const dow = dateObj.getDay(); // 0=Sun, 6=Sat
+              if (day.hours) {
+                day.hours.forEach((h, hour) => {
+                  result.heatmap[dow][hour] += h.visitors;
+                });
+              }
 
               // Merge maps
               for (const [page, count] of Object.entries(day.pages || {})) {
@@ -922,6 +1017,52 @@
           });
         };
 
+        const renderHeatmap = (heatmapData) => {
+          const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+          const container = document.getElementById("heatmap");
+
+          // Find max for color scaling
+          const allValues = Object.values(heatmapData).flat();
+          const max = Math.max(...allValues, 1);
+
+          // Color function
+          const getColor = (value) => {
+            const intensity = value / max;
+            if (intensity < 0.15)
+              return `rgba(102, 126, 234, ${0.08 + intensity * 0.5})`;
+            if (intensity < 0.4)
+              return `rgba(102, 126, 234, ${0.2 + intensity * 0.8})`;
+            return `rgba(245, 87, 108, ${0.4 + intensity * 0.5})`;
+          };
+
+          // Build HTML
+          let html = '<div class="heatmap-cell heatmap-label"></div>';
+
+          // Header row (hours)
+          for (let h = 0; h < 24; h++) {
+            const label =
+              h === 0
+                ? "12a"
+                : h < 12
+                  ? h + "a"
+                  : h === 12
+                    ? "12p"
+                    : h - 12 + "p";
+            html += `<div class="heatmap-cell heatmap-label heatmap-hour-label">${h % 3 === 0 ? label : ""}</div>`;
+          }
+
+          // Data rows
+          for (let dow = 0; dow < 7; dow++) {
+            html += `<div class="heatmap-cell heatmap-label heatmap-day-label">${days[dow]}</div>`;
+            for (let h = 0; h < 24; h++) {
+              const val = heatmapData[dow]?.[h] || 0;
+              html += `<div class="heatmap-cell" style="background:${getColor(val)}" title="${days[dow]} ${h}:00 - ${val} visitors"></div>`;
+            }
+          }
+
+          container.innerHTML = html;
+        };
+
         // Date picker elements
         const startDateInput = document.getElementById("startDate");
         const endDateInput = document.getElementById("endDate");
@@ -1177,6 +1318,7 @@
           `;
 
           // Charts
+          renderHeatmap(agg.heatmap);
           renderDevicesChart(agg.devices);
           renderBrowsersChart(agg.browsers);
           renderOSChart(agg.os);
