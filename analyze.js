@@ -332,6 +332,7 @@ function createDayData() {
     os: new Map(),
     countries: new Map(),
     notFound: new Map(),
+    notFoundReferrers: new Map(),
     hours: Array.from({ length: 24 }, () => ({ visitors: new Set(), hits: 0 })),
   };
 }
@@ -447,6 +448,15 @@ class StatsAnalyzer {
     // 404s
     if (entry.status === 404) {
       incrementMap(day.notFound, entry.path);
+
+      // Track referrers for 404s
+      const ref404 = getExternalReferrer(entry.referrer);
+      if (ref404) {
+        if (!day.notFoundReferrers.has(entry.path)) {
+          day.notFoundReferrers.set(entry.path, new Map());
+        }
+        incrementMap(day.notFoundReferrers.get(entry.path), ref404);
+      }
     }
   }
 
@@ -479,6 +489,7 @@ class StatsAnalyzer {
         os: mapToSortedObject(day.os),
         countries: mapToSortedObject(day.countries),
         notFound: mapToSortedObject(day.notFound),
+        notFoundReferrers: mapOfMapsToObject(day.notFoundReferrers),
         hours: day.hours.map(h => ({ visitors: h.visitors.size, hits: h.hits })),
       };
     }
