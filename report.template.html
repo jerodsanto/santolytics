@@ -833,10 +833,14 @@
             // Daily view for multi-day range
             labels = dailyData.map((d) => {
               const date = new Date(d.date + "T00:00:00");
-              return date.toLocaleDateString("en-US", {
+              const dayOfWeek = date.toLocaleDateString("en-US", {
+                weekday: "short",
+              });
+              const monthDay = date.toLocaleDateString("en-US", {
                 month: "short",
                 day: "numeric",
               });
+              return `${dayOfWeek}, ${monthDay}`;
             });
             visitorCounts = dailyData.map((d) => d.visitors);
             hitCounts = dailyData.map((d) => d.hits);
