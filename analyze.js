@@ -255,6 +255,9 @@ function isFeed(path) {
   return path.endsWith('.xml');
 }
 
+// Directories to exclude from stats (not real page views)
+const EXCLUDED_DIRS = ['/sounds'];
+
 // Utility paths that aren't real page views
 const UTILITY_PATHS = new Set(['/robots.txt', '/favicon.ico', '/sitemap.xml', '/.well-known']);
 
@@ -394,6 +397,10 @@ class StatsAnalyzer {
       return;
     }
     if (isUtilityPath(entry.path)) {
+      this.linesSkipped++;
+      return;
+    }
+    if (EXCLUDED_DIRS.some(dir => entry.path.startsWith(dir))) {
       this.linesSkipped++;
       return;
     }
