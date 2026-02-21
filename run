@@ -15,7 +15,7 @@ if [ "$LOCAL_ONLY" = false ]; then
     gunzip "${GEOIP_FILE}.gz"
   fi
 
-  scp -q mydh:~/logs/jerodsanto.net/https/access.log* logs/
+  scp -q dh:~/logs/jerodsanto.net/https/access.log* logs/
 
   gunzip -f logs/*.gz 2>/dev/null
 fi
@@ -57,5 +57,5 @@ node -e "
 echo "Generated report.html"
 
 if [ "$LOCAL_ONLY" = false ]; then
-  scp -q report.html mydh:~/jerodsanto.net/analytics/index.html
+  scp -q report.html dh:~/jerodsanto.net/analytics/index.html
 fi
