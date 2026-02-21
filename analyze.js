@@ -337,6 +337,7 @@ function createDayData() {
     countries: new Map(),
     notFound: new Map(),
     notFoundReferrers: new Map(),
+    ipHits: new Map(),
     hours: Array.from({ length: 24 }, () => ({ visitors: new Set(), hits: 0 })),
   };
 }
@@ -410,10 +411,18 @@ class StatsAnalyzer {
       return;
     }
 
-    this.linesProcessed++;
-
     const dateKey = entry.date.toISOString().slice(0, 10);
     const day = this.getDay(dateKey);
+
+    // Per-IP rate limit — no real visitor views 50+ pages/day
+    const ipCount = (day.ipHits.get(entry.ip) || 0) + 1;
+    day.ipHits.set(entry.ip, ipCount);
+    if (ipCount > 50) {
+      this.linesSkipped++;
+      return;
+    }
+
+    this.linesProcessed++;
 
     // Core metrics
     day.visitors.add(entry.ip);
