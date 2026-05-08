@@ -20,17 +20,43 @@ if [ "$LOCAL_ONLY" = false ]; then
   gunzip -f logs/*.gz 2>/dev/null
 fi
 
-# Estimate RSS subscribers from feed requests
-FEED_UA=$(grep '\.xml ' logs/access.log* | awk -F'"' '{print $1, $6}')
+# Estimate RSS subscribers from feed requests in the most recent ~24h.
+# Aggregators stamp their current subscriber count on every fetch, so a recent
+# window reflects the live count. Reading older retained logs would produce a
+# monotonically growing all-time max (and an ever-growing unique-IP set for
+# individual readers), which is wrong.
+FEED_FILES="logs/access.log logs/access.log.0"
 
-# Get max subscriber count per aggregator
-FEEDBIN=$(echo "$FEED_UA" | grep -o 'Feedbin.*[0-9]* subscribers' | grep -o '[0-9]* subscribers' | grep -o '[0-9]*' | sort -rn | head -1)
-FEEDLY=$(echo "$FEED_UA" | grep -o 'Feedly.*[0-9]* subscribers' | grep -o '[0-9]* subscribers' | grep -o '[0-9]*' | sort -rn | head -1)
-NEWSBLUR=$(echo "$FEED_UA" | grep -o 'NewsBlur.*[0-9]* subscribers' | grep -o '[0-9]* subscribers' | grep -o '[0-9]*' | sort -rn | head -1)
-INOREADER=$(echo "$FEED_UA" | grep -o 'Inoreader.*[0-9]* subscribers' | grep -o '[0-9]* subscribers' | grep -o '[0-9]*' | sort -rn | head -1)
+# path \t user_agent
+FEED_LINES=$(grep -h '\.xml ' $FEED_FILES 2>/dev/null | awk -F'"' '{ split($2, req, " "); print req[2] "\t" $6 }')
 
-# Count unique IPs for individual readers
-INDIVIDUAL=$(echo "$FEED_UA" | grep -E 'NetNewsWire|FreshRSS|Miniflux|Reeder|Unread RSS|CommaFeed' | awk '{print $1}' | sort -u | wc -l)
+# Sum per-feed max subscriber counts for an aggregator.
+# Group key: feed-id (Feedbin), site URL (NewsBlur), or request path (Feedly/Inoreader).
+sum_subs() {
+  echo "$FEED_LINES" | awk -F'\t' -v agg="$1" '
+    {
+      if ($2 !~ agg) next
+      if (!match($2, /[0-9]+ subscribers/)) next
+      n = substr($2, RSTART, RLENGTH) + 0
+      key = $1
+      if (agg == "Feedbin") {
+        if (match($2, /feed-id:[0-9]+/)) key = substr($2, RSTART, RLENGTH)
+      } else if (agg == "NewsBlur") {
+        if (match($2, /newsblur\.com\/site\/[0-9]+/)) key = substr($2, RSTART, RLENGTH)
+      }
+      if (n > best[key]) best[key] = n
+    }
+    END { tot = 0; for (k in best) tot += best[k]; print tot+0 }
+  '
+}
+
+FEEDBIN=$(sum_subs Feedbin)
+FEEDLY=$(sum_subs Feedly)
+NEWSBLUR=$(sum_subs NewsBlur)
+INOREADER=$(sum_subs Inoreader)
+
+# Unique IPs for individual readers, in the same recent window
+INDIVIDUAL=$(grep -h '\.xml ' $FEED_FILES 2>/dev/null | awk -F'"' '{print $1, $6}' | grep -E 'NetNewsWire|FreshRSS|Miniflux|Reeder|Unread RSS|CommaFeed' | awk '{print $1}' | sort -u | wc -l)
 
 RSS_SUBS=$((${FEEDBIN:-0} + ${FEEDLY:-0} + ${NEWSBLUR:-0} + ${INOREADER:-0} + ${INDIVIDUAL:-0}))
 
