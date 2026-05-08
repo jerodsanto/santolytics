@@ -60,7 +60,11 @@ const REFERRER_GROUPS = {
   GitHub: ["github.com"],
   Gmail: ["mail.google.com", "com.google.android.gm"],
   Google: ["google.com", "google.co.uk"],
-  "Hacker News": ["news.ycombinator.com"],
+  "Hacker News": [
+    "news.ycombinator.com",
+    "hnagg.com",
+    "hacker-news.firebaseio.com",
+  ],
   LinkedIn: ["linkedin.com", "com.linkedin.android"],
   Lobsters: ["lobste.rs"],
   Mastodon: ["mas.to", "phanpy.social", "org.joinmastodon.android"],
