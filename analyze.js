@@ -5,25 +5,22 @@
  * Usage: ./analyze.js logs/access.log* > report.json
  */
 
-import { createReadStream } from 'fs';
-import { createInterface } from 'readline';
-import { UAParser } from 'ua-parser-js';
-import maxmind from 'maxmind';
-import { createRequire } from 'module';
+import { createReadStream } from "fs";
+import { createInterface } from "readline";
+import { UAParser } from "ua-parser-js";
+import maxmind from "maxmind";
+import { createRequire } from "module";
 
 // Load crawler-user-agents JSON (workaround for ESM JSON import)
 const require = createRequire(import.meta.url);
-const crawlerAgents = require('crawler-user-agents');
+const crawlerAgents = require("crawler-user-agents");
 
 // Apache COMBINED log format regex
-const LOG_PATTERN = /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+) [^"]*" (\d+) (\d+|-) "([^"]*)" "([^"]*)"/;
+const LOG_PATTERN =
+  /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+) [^"]*" (\d+) (\d+|-) "([^"]*)" "([^"]*)"/;
 
 // Known bot IPs (Alibaba Cloud HK bot farm)
-const BLOCKED_IPS = new Set([
-  '8.212.120.211',
-  '8.212.14.230',
-  '47.57.15.134',
-]);
+const BLOCKED_IPS = new Set(["8.212.120.211", "8.212.14.230", "47.57.15.134"]);
 
 // Suspicious IP ranges (cloud providers commonly used for scraping)
 const SUSPICIOUS_IP_PATTERNS = [
@@ -31,18 +28,58 @@ const SUSPICIOUS_IP_PATTERNS = [
   /^47\.57\./, // Alibaba Cloud HK
 ];
 
-const STATIC_EXTENSIONS = new Set(['.css', '.js', '.png', '.jpg', '.jpeg', '.gif', '.ico', '.woff', '.woff2', '.svg', '.webp', '.avif']);
-const OWN_DOMAINS = new Set(['jerodsanto.net', 'www.jerodsanto.net', 'blog.jerodsanto.net']);
+const STATIC_EXTENSIONS = new Set([
+  ".css",
+  ".js",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".ico",
+  ".woff",
+  ".woff2",
+  ".svg",
+  ".webp",
+  ".avif",
+]);
+const OWN_DOMAINS = new Set([
+  "jerodsanto.net",
+  "www.jerodsanto.net",
+  "blog.jerodsanto.net",
+]);
+
+// Group multiple referrer hosts under a single display name.
+// Hosts should be lowercase and without "www." prefix.
+const REFERRER_GROUPS = {
+  Bing: ["bing.com"],
+  Bluesky: ["bsky.app", "go.bsky.app"],
+  Changelog: ["changelog.com", "email.changelog.com"],
+  DuckDuckGo: ["duckduckgo.com"],
+  GitHub: ["github.com"],
+  Gmail: ["mail.google.com", "com.google.android.gm"],
+  Google: ["google.com", "google.co.uk"],
+  "Hacker News": ["news.ycombinator.com"],
+  LinkedIn: ["linkedin.com", "com.linkedin.android"],
+  Lobsters: ["lobste.rs"],
+  Mastodon: ["mas.to", "phanpy.social", "org.joinmastodon.android"],
+  Reddit: ["reddit.com", "old.reddit.com"],
+  X: ["t.co"],
+};
+const REFERRER_GROUP_LOOKUP = new Map(
+  Object.entries(REFERRER_GROUPS).flatMap(([name, hosts]) =>
+    hosts.map((h) => [h, name]),
+  ),
+);
 
 // Normalize URL paths for consistent counting
 function normalizePath(path) {
-  if (!path || path === '/') return '/';
+  if (!path || path === "/") return "/";
 
   // Remove query strings and fragments
-  let normalized = path.split('?')[0].split('#')[0];
+  let normalized = path.split("?")[0].split("#")[0];
 
   // Remove trailing slash (except for root)
-  if (normalized.length > 1 && normalized.endsWith('/')) {
+  if (normalized.length > 1 && normalized.endsWith("/")) {
     normalized = normalized.slice(0, -1);
   }
 
@@ -60,15 +97,18 @@ function normalizeReferrerHost(host) {
   let normalized = host.toLowerCase();
 
   // Remove www. prefix for consistency
-  if (normalized.startsWith('www.')) {
+  if (normalized.startsWith("www.")) {
     normalized = normalized.slice(4);
   }
+
+  const group = REFERRER_GROUP_LOOKUP.get(normalized);
+  if (group) return group;
 
   return normalized;
 }
 
 // Build crawler regex from crawler-user-agents package
-const crawlerPatterns = crawlerAgents.map(c => new RegExp(c.pattern, 'i'));
+const crawlerPatterns = crawlerAgents.map((c) => new RegExp(c.pattern, "i"));
 
 // Additional bot patterns not in crawler-user-agents
 const additionalBotPatterns = [
@@ -220,13 +260,13 @@ const additionalBotPatterns = [
 ];
 
 function isCrawler(ua) {
-  if (!ua || ua === '-' || ua.trim() === '') return true;
+  if (!ua || ua === "-" || ua.trim() === "") return true;
 
   // Check crawler-user-agents package patterns
-  if (crawlerPatterns.some(pattern => pattern.test(ua))) return true;
+  if (crawlerPatterns.some((pattern) => pattern.test(ua))) return true;
 
   // Check our additional patterns
-  if (additionalBotPatterns.some(pattern => pattern.test(ua))) return true;
+  if (additionalBotPatterns.some((pattern) => pattern.test(ua))) return true;
 
   // Suspiciously short or truncated user agents (real browsers have longer UAs)
   if (ua.length < 20) return true;
@@ -237,7 +277,8 @@ function isCrawler(ua) {
   if (/AppleWebKit\/[\d.]+\s*$/.test(ua)) return true;
 
   // User agents that don't look like browsers (no Mozilla, no browser engine)
-  const looksLikeBrowser = /mozilla|webkit|gecko|chrome|safari|firefox|edge|opera|trident/i.test(ua);
+  const looksLikeBrowser =
+    /mozilla|webkit|gecko|chrome|safari|firefox|edge|opera|trident/i.test(ua);
   const hasVersion = /\/[\d.]+/.test(ua);
   if (!looksLikeBrowser && !hasVersion) return true;
 
@@ -245,30 +286,35 @@ function isCrawler(ua) {
 }
 
 function isStatic(path) {
-  const lastDot = path.lastIndexOf('.');
+  const lastDot = path.lastIndexOf(".");
   if (lastDot === -1) return false;
   const ext = path.slice(lastDot).toLowerCase();
   return STATIC_EXTENSIONS.has(ext);
 }
 
 function isFeed(path) {
-  return path.endsWith('.xml');
+  return path.endsWith(".xml");
 }
 
 // Directories to exclude from stats (not real page views)
-const EXCLUDED_DIRS = ['/sounds'];
+const EXCLUDED_DIRS = ["/sounds"];
 
 // Utility paths that aren't real page views
-const UTILITY_PATHS = new Set(['/robots.txt', '/favicon.ico', '/sitemap.xml', '/.well-known']);
+const UTILITY_PATHS = new Set([
+  "/robots.txt",
+  "/favicon.ico",
+  "/sitemap.xml",
+  "/.well-known",
+]);
 
 function isUtilityPath(path) {
   if (UTILITY_PATHS.has(path)) return true;
-  if (path.startsWith('/.well-known')) return true;
+  if (path.startsWith("/.well-known")) return true;
   return false;
 }
 
 function getExternalReferrer(referrer) {
-  if (!referrer || referrer === '-') return null;
+  if (!referrer || referrer === "-") return null;
   try {
     const url = new URL(referrer);
     const host = url.hostname.toLowerCase();
@@ -278,7 +324,7 @@ function getExternalReferrer(referrer) {
     if (OWN_DOMAINS.has(host)) return null;
 
     // Also check without www
-    const hostNoWww = host.startsWith('www.') ? host.slice(4) : host;
+    const hostNoWww = host.startsWith("www.") ? host.slice(4) : host;
     if (OWN_DOMAINS.has(hostNoWww)) return null;
 
     // Return normalized host (without www for consistency)
@@ -295,21 +341,38 @@ function parseLogLine(line) {
   const [, ip, timeStr, method, path, status, bytes, referrer, ua] = match;
 
   // Parse timestamp: 02/Feb/2026:01:49:51 -0800
-  const timeParts = timeStr.match(/(\d+)\/(\w+)\/(\d+):(\d+):(\d+):(\d+) ([+-]\d+)/);
+  const timeParts = timeStr.match(
+    /(\d+)\/(\w+)\/(\d+):(\d+):(\d+):(\d+) ([+-]\d+)/,
+  );
   if (!timeParts) return null;
 
   const [, day, monthStr, year, hour, min, sec, tz] = timeParts;
-  const months = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const months = {
+    Jan: 0,
+    Feb: 1,
+    Mar: 2,
+    Apr: 3,
+    May: 4,
+    Jun: 5,
+    Jul: 6,
+    Aug: 7,
+    Sep: 8,
+    Oct: 9,
+    Nov: 10,
+    Dec: 11,
+  };
   const month = months[monthStr];
 
-  const date = new Date(Date.UTC(
-    parseInt(year),
-    month,
-    parseInt(day),
-    parseInt(hour) - parseInt(tz) / 100,
-    parseInt(min),
-    parseInt(sec)
-  ));
+  const date = new Date(
+    Date.UTC(
+      parseInt(year),
+      month,
+      parseInt(day),
+      parseInt(hour) - parseInt(tz) / 100,
+      parseInt(min),
+      parseInt(sec),
+    ),
+  );
 
   return {
     ip,
@@ -317,9 +380,9 @@ function parseLogLine(line) {
     method,
     path: normalizePath(path),
     status: parseInt(status),
-    bytes: bytes === '-' ? 0 : parseInt(bytes),
+    bytes: bytes === "-" ? 0 : parseInt(bytes),
     referrer,
-    ua
+    ua,
   };
 }
 
@@ -368,7 +431,7 @@ class StatsAnalyzer {
         return result.country.iso_code;
       }
     } catch {}
-    return 'Unknown';
+    return "Unknown";
   }
 
   processLine(line) {
@@ -379,7 +442,10 @@ class StatsAnalyzer {
     }
 
     // Skip known bot IPs and suspicious ranges
-    if (BLOCKED_IPS.has(entry.ip) || SUSPICIOUS_IP_PATTERNS.some(p => p.test(entry.ip))) {
+    if (
+      BLOCKED_IPS.has(entry.ip) ||
+      SUSPICIOUS_IP_PATTERNS.some((p) => p.test(entry.ip))
+    ) {
       this.linesSkipped++;
       return;
     }
@@ -401,12 +467,12 @@ class StatsAnalyzer {
       this.linesSkipped++;
       return;
     }
-    if (EXCLUDED_DIRS.some(dir => entry.path.startsWith(dir))) {
+    if (EXCLUDED_DIRS.some((dir) => entry.path.startsWith(dir))) {
       this.linesSkipped++;
       return;
     }
     // POST requests to a static blog are always bots/probes
-    if (entry.method === 'POST') {
+    if (entry.method === "POST") {
       this.linesSkipped++;
       return;
     }
@@ -453,9 +519,9 @@ class StatsAnalyzer {
 
     // Browser, OS & device from user agent
     const parser = new UAParser(entry.ua);
-    const browser = parser.getBrowser().name || 'Unknown';
-    const os = parser.getOS().name || 'Unknown';
-    const deviceType = parser.getDevice().type || 'desktop';
+    const browser = parser.getBrowser().name || "Unknown";
+    const os = parser.getOS().name || "Unknown";
+    const deviceType = parser.getDevice().type || "desktop";
     incrementMap(day.browsers, browser);
     incrementMap(day.os, os);
     incrementMap(day.devices, deviceType);
@@ -480,7 +546,7 @@ class StatsAnalyzer {
   }
 
   async processFile(filePath) {
-    const stream = createReadStream(filePath, { encoding: 'utf8' });
+    const stream = createReadStream(filePath, { encoding: "utf8" });
     const rl = createInterface({ input: stream, crlfDelay: Infinity });
 
     for await (const line of rl) {
@@ -510,7 +576,10 @@ class StatsAnalyzer {
         countries: mapToSortedObject(day.countries),
         notFound: mapToSortedObject(day.notFound),
         notFoundReferrers: mapOfMapsToObject(day.notFoundReferrers),
-        hours: day.hours.map(h => ({ visitors: h.visitors.size, hits: h.hits })),
+        hours: day.hours.map((h) => ({
+          visitors: h.visitors.size,
+          hits: h.hits,
+        })),
       };
     }
 
@@ -520,11 +589,15 @@ class StatsAnalyzer {
         linesProcessed: this.linesProcessed,
         linesSkipped: this.linesSkipped,
         daysCount: sortedDates.length,
-        dateRange: sortedDates.length > 0
-          ? { start: sortedDates[0], end: sortedDates[sortedDates.length - 1] }
-          : null
+        dateRange:
+          sortedDates.length > 0
+            ? {
+                start: sortedDates[0],
+                end: sortedDates[sortedDates.length - 1],
+              }
+            : null,
       },
-      days
+      days,
     };
   }
 }
@@ -549,19 +622,21 @@ async function main() {
   const args = process.argv.slice(2);
 
   if (args.length === 0) {
-    console.error('Usage: ./analyze.js <logfile> [logfile...]');
-    console.error('Example: ./analyze.js logs/access.log*');
+    console.error("Usage: ./analyze.js <logfile> [logfile...]");
+    console.error("Example: ./analyze.js logs/access.log*");
     process.exit(1);
   }
 
   // Find geoip database
-  const geoipPath = args.find(a => a.endsWith('.mmdb')) ||
-    (await findGeoipDb());
+  const geoipPath =
+    args.find((a) => a.endsWith(".mmdb")) || (await findGeoipDb());
 
-  const logFiles = args.filter(a => !a.endsWith('.mmdb'));
+  const logFiles = args.filter((a) => !a.endsWith(".mmdb"));
 
   if (!geoipPath) {
-    console.error('Error: No GeoIP database found. Please provide path or place .mmdb file in current directory.');
+    console.error(
+      "Error: No GeoIP database found. Please provide path or place .mmdb file in current directory.",
+    );
     process.exit(1);
   }
 
@@ -575,18 +650,20 @@ async function main() {
     await analyzer.processFile(filePath);
   }
 
-  console.error(`Done. Processed ${analyzer.linesProcessed.toLocaleString()} lines, skipped ${analyzer.linesSkipped.toLocaleString()}`);
+  console.error(
+    `Done. Processed ${analyzer.linesProcessed.toLocaleString()} lines, skipped ${analyzer.linesSkipped.toLocaleString()}`,
+  );
 
   console.log(JSON.stringify(analyzer.toJSON(), null, 2));
 }
 
 async function findGeoipDb() {
-  const { glob } = await import('glob');
-  const files = await glob('*.mmdb');
+  const { glob } = await import("glob");
+  const files = await glob("*.mmdb");
   return files[0] || null;
 }
 
-main().catch(err => {
-  console.error('Error:', err);
+main().catch((err) => {
+  console.error("Error:", err);
   process.exit(1);
 });
