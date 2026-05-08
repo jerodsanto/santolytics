@@ -7,3 +7,5 @@ report.html
 *.mmdb
 # Logs (fetched from server)
 logs/
+# Per-file analyze.js cache
+cache/

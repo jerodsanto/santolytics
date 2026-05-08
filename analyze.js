@@ -5,7 +5,9 @@
  * Usage: ./analyze.js logs/access.log* > report.json
  */
 
-import { createReadStream } from "fs";
+import { createReadStream, existsSync } from "fs";
+import { stat, readFile, writeFile, mkdir } from "fs/promises";
+import path from "path";
 import { createInterface } from "readline";
 import { UAParser } from "ua-parser-js";
 import maxmind from "maxmind";
@@ -554,6 +556,38 @@ class StatsAnalyzer {
     }
   }
 
+  // Merge another analyzer's day data into this one (used when restoring from cache).
+  // Note: per-IP rate limit is applied during parse, so it does not span files merged
+  // post-hoc. This is acceptable since each rotated log covers ~24h.
+  mergeDays(otherDays) {
+    for (const [dateKey, otherDay] of otherDays) {
+      const day = this.getDay(dateKey);
+
+      for (const ip of otherDay.visitors) day.visitors.add(ip);
+      day.hits += otherDay.hits;
+      day.bytes += otherDay.bytes;
+
+      mergeMap(day.pages, otherDay.pages);
+      mergeMap(day.referrers, otherDay.referrers);
+      mergeMap(day.browsers, otherDay.browsers);
+      mergeMap(day.os, otherDay.os);
+      mergeMap(day.devices, otherDay.devices);
+      mergeMap(day.countries, otherDay.countries);
+      mergeMap(day.notFound, otherDay.notFound);
+      mergeMap(day.ipHits, otherDay.ipHits);
+
+      mergeMapOfMaps(day.referrerPages, otherDay.referrerPages);
+      mergeMapOfMaps(day.notFoundReferrers, otherDay.notFoundReferrers);
+
+      for (let h = 0; h < 24; h++) {
+        for (const ip of otherDay.hours[h].visitors) {
+          day.hours[h].visitors.add(ip);
+        }
+        day.hours[h].hits += otherDay.hours[h].hits;
+      }
+    }
+  }
+
   toJSON() {
     const sortedDates = [...this.days.keys()].sort();
 
@@ -617,6 +651,136 @@ function mapOfMapsToObject(mapOfMaps) {
   return result;
 }
 
+function mergeMap(target, source) {
+  for (const [k, v] of source) {
+    target.set(k, (target.get(k) || 0) + v);
+  }
+}
+
+function mergeMapOfMaps(target, source) {
+  for (const [k, innerMap] of source) {
+    if (!target.has(k)) target.set(k, new Map());
+    mergeMap(target.get(k), innerMap);
+  }
+}
+
+// Per-file cache: dated rotated logs (access.log.YYYY-MM-DD) are immutable, so
+// we parse each one once and reuse the result on subsequent runs.
+const CACHE_DIR = "cache";
+const CACHE_VERSION = 1;
+
+function isCacheable(logPath) {
+  return /^access\.log\.\d{4}-\d{2}-\d{2}$/.test(path.basename(logPath));
+}
+
+function cachePathFor(logPath) {
+  return path.join(CACHE_DIR, path.basename(logPath) + ".json");
+}
+
+function serializeMapOfMaps(m) {
+  return Object.fromEntries(
+    [...m].map(([k, inner]) => [k, Object.fromEntries(inner)]),
+  );
+}
+
+function deserializeMapOfMaps(obj) {
+  return new Map(
+    Object.entries(obj).map(([k, inner]) => [
+      k,
+      new Map(Object.entries(inner)),
+    ]),
+  );
+}
+
+function serializeDay(day) {
+  return {
+    visitors: [...day.visitors],
+    hits: day.hits,
+    bytes: day.bytes,
+    pages: Object.fromEntries(day.pages),
+    referrers: Object.fromEntries(day.referrers),
+    referrerPages: serializeMapOfMaps(day.referrerPages),
+    browsers: Object.fromEntries(day.browsers),
+    os: Object.fromEntries(day.os),
+    devices: Object.fromEntries(day.devices),
+    countries: Object.fromEntries(day.countries),
+    notFound: Object.fromEntries(day.notFound),
+    notFoundReferrers: serializeMapOfMaps(day.notFoundReferrers),
+    ipHits: Object.fromEntries(day.ipHits),
+    hours: day.hours.map((h) => ({ visitors: [...h.visitors], hits: h.hits })),
+  };
+}
+
+function deserializeDay(obj) {
+  return {
+    visitors: new Set(obj.visitors),
+    hits: obj.hits,
+    bytes: obj.bytes,
+    pages: new Map(Object.entries(obj.pages)),
+    referrers: new Map(Object.entries(obj.referrers)),
+    referrerPages: deserializeMapOfMaps(obj.referrerPages),
+    browsers: new Map(Object.entries(obj.browsers)),
+    os: new Map(Object.entries(obj.os)),
+    devices: new Map(Object.entries(obj.devices)),
+    countries: new Map(Object.entries(obj.countries)),
+    notFound: new Map(Object.entries(obj.notFound)),
+    notFoundReferrers: deserializeMapOfMaps(obj.notFoundReferrers),
+    ipHits: new Map(Object.entries(obj.ipHits)),
+    hours: obj.hours.map((h) => ({
+      visitors: new Set(h.visitors),
+      hits: h.hits,
+    })),
+  };
+}
+
+async function readCache(logPath) {
+  const cacheFile = cachePathFor(logPath);
+  if (!existsSync(cacheFile)) return null;
+  let logStat;
+  try {
+    logStat = await stat(logPath);
+  } catch {
+    return null;
+  }
+  let cached;
+  try {
+    cached = JSON.parse(await readFile(cacheFile, "utf8"));
+  } catch {
+    return null;
+  }
+  if (
+    cached.cacheVersion !== CACHE_VERSION ||
+    cached.size !== logStat.size ||
+    cached.mtime !== logStat.mtimeMs
+  ) {
+    return null;
+  }
+  return {
+    days: new Map(
+      Object.entries(cached.days).map(([k, v]) => [k, deserializeDay(v)]),
+    ),
+    linesProcessed: cached.linesProcessed,
+    linesSkipped: cached.linesSkipped,
+  };
+}
+
+async function writeCache(logPath, payload) {
+  await mkdir(CACHE_DIR, { recursive: true });
+  const logStat = await stat(logPath);
+  const data = {
+    cacheVersion: CACHE_VERSION,
+    filename: path.basename(logPath),
+    mtime: logStat.mtimeMs,
+    size: logStat.size,
+    linesProcessed: payload.linesProcessed,
+    linesSkipped: payload.linesSkipped,
+    days: Object.fromEntries(
+      [...payload.days].map(([k, v]) => [k, serializeDay(v)]),
+    ),
+  };
+  await writeFile(cachePathFor(logPath), JSON.stringify(data));
+}
+
 // Main
 async function main() {
   const args = process.argv.slice(2);
@@ -644,14 +808,40 @@ async function main() {
   const geoipDb = await maxmind.open(geoipPath);
 
   const analyzer = new StatsAnalyzer(geoipDb);
+  let cacheHits = 0;
+  let cacheMisses = 0;
 
   for (const filePath of logFiles) {
-    console.error(`Processing: ${filePath}`);
-    await analyzer.processFile(filePath);
+    if (isCacheable(filePath)) {
+      const cached = await readCache(filePath);
+      if (cached) {
+        analyzer.mergeDays(cached.days);
+        analyzer.linesProcessed += cached.linesProcessed;
+        analyzer.linesSkipped += cached.linesSkipped;
+        cacheHits++;
+        continue;
+      }
+
+      console.error(`Processing: ${filePath}`);
+      cacheMisses++;
+      const sub = new StatsAnalyzer(geoipDb);
+      await sub.processFile(filePath);
+      await writeCache(filePath, {
+        days: sub.days,
+        linesProcessed: sub.linesProcessed,
+        linesSkipped: sub.linesSkipped,
+      });
+      analyzer.mergeDays(sub.days);
+      analyzer.linesProcessed += sub.linesProcessed;
+      analyzer.linesSkipped += sub.linesSkipped;
+    } else {
+      console.error(`Processing: ${filePath}`);
+      await analyzer.processFile(filePath);
+    }
   }
 
   console.error(
-    `Done. Processed ${analyzer.linesProcessed.toLocaleString()} lines, skipped ${analyzer.linesSkipped.toLocaleString()}`,
+    `Done. Processed ${analyzer.linesProcessed.toLocaleString()} lines, skipped ${analyzer.linesSkipped.toLocaleString()} (cache: ${cacheHits} hit, ${cacheMisses} miss)`,
   );
 
   console.log(JSON.stringify(analyzer.toJSON(), null, 2));
