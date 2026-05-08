@@ -252,6 +252,9 @@
       .flag {
         margin-right: 8px;
       }
+      .table-scroll {
+        overflow-x: auto;
+      }
       .heatmap-container {
         overflow-x: auto;
       }
@@ -469,7 +472,9 @@
         <div class="card">
           <div class="card-header">Referrer Landing Pages</div>
           <div class="card-body">
-            <table id="refPagesTable"></table>
+            <div class="table-scroll">
+              <table id="refPagesTable"></table>
+            </div>
           </div>
         </div>
       </div>
