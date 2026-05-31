@@ -59,7 +59,7 @@ const REFERRER_GROUPS = {
   DuckDuckGo: ["duckduckgo.com"],
   GitHub: ["github.com"],
   Gmail: ["mail.google.com", "com.google.android.gm"],
-  Google: ["google.com", "google.co.uk"],
+  Google: ["google.com", "google.co.uk", "google.net"],
   "Hacker News": [
     "news.ycombinator.com",
     "hnagg.com",
@@ -67,7 +67,12 @@ const REFERRER_GROUPS = {
   ],
   LinkedIn: ["linkedin.com", "com.linkedin.android"],
   Lobsters: ["lobste.rs"],
-  Mastodon: ["mas.to", "phanpy.social", "org.joinmastodon.android"],
+  Mastodon: [
+    "mas.to",
+    "phanpy.social",
+    "org.joinmastodon.android",
+    "mastodon.social",
+  ],
   Reddit: ["reddit.com", "old.reddit.com"],
   X: ["t.co"],
 };
