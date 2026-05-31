@@ -1,4 +1,4 @@
-# Site Analytics
+# Santolytics
 
 A self-hosted analytics system for static sites. Parses Apache access logs, filters out bots, and generates a single-file HTML report with interactive charts.
 
@@ -8,10 +8,10 @@ A self-hosted analytics system for static sites. Parses Apache access logs, filt
 Access Logs → analyze.js → report.json → report.html
 ```
 
-1. **`run`** - Shell script that orchestrates everything:
+1. **`run`** - Shell script that orchestrates everything (this is a personal example — edit it to match your server setup):
    - Downloads the latest GeoIP database (monthly updates from db-ip.com)
    - Fetches access logs from the server via scp
-   - Estimates RSS subscribers from feed request user agents
+   - Estimates RSS subscriber count from feed request user agents (requires an XML feed; omit or adapt if you don't have one)
    - Runs the analyzer and generates the HTML report
    - Uploads the report back to the server
 
@@ -28,6 +28,37 @@ Access Logs → analyze.js → report.json → report.html
    - Hourly breakdown for single-day views (in browser's local timezone)
    - Top pages, referrers, browsers, operating systems, countries
    - 404 tracking
+
+## Installation
+
+```bash
+git clone https://github.com/jerodsanto/santolytics.git
+cd santolytics
+npm install
+cp config.json.example config.json
+```
+
+Edit `config.json` to configure your site's domains and any IP blocklists (see [Configuration](#configuration)).
+
+## Configuration
+
+Copy `config.json.example` to `config.json` and customize:
+
+```json
+{
+  "own_domains": ["example.com", "www.example.com"],
+  "blocked_ips": [],
+  "suspicious_ip_patterns": []
+}
+```
+
+| Field | Description |
+|---|---|
+| `own_domains` | Your site's domains — referrals from these are excluded as self-referrals |
+| `blocked_ips` | Specific IPs to block outright (e.g. known bot farm IPs) |
+| `suspicious_ip_patterns` | Regex patterns matched against IPs to block entire ranges |
+
+`config.json` is gitignored so your personal settings stay local.
 
 ## Usage
 

@@ -15,6 +15,7 @@ if [ "$LOCAL_ONLY" = false ]; then
     gunzip "${GEOIP_FILE}.gz"
   fi
 
+  # Customize: SSH alias and path to your web server's access logs
   scp -q dh:~/logs/jerodsanto.net/https/access.log* logs/
 
   gunzip -f logs/*.gz 2>/dev/null
@@ -83,5 +84,6 @@ node -e "
 echo "Generated report.html"
 
 if [ "$LOCAL_ONLY" = false ]; then
+  # Customize: SSH alias and destination path for the generated report
   scp -q report.html dh:~/jerodsanto.net/analytics/index.html
 fi

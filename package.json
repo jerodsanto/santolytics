@@ -1,6 +1,14 @@
 {
-  "name": "stats",
+  "name": "santolytics",
   "version": "1.0.0",
+  "description": "Time-series web analytics generated from Apache/Nginx access logs",
+  "author": "Jerod Santo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jerodsanto/santolytics.git"
+  },
+  "keywords": ["analytics", "access-log", "apache", "nginx", "self-hosted"],
   "type": "module",
   "scripts": {
     "analyze": "node analyze.js"

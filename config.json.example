@@ -1,0 +1,5 @@
+{
+  "own_domains": ["example.com", "www.example.com"],
+  "blocked_ips": [],
+  "suspicious_ip_patterns": []
+}

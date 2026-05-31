@@ -17,18 +17,25 @@ import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const crawlerAgents = require("crawler-user-agents");
 
+// Load site-specific config (copy config.json.example to config.json and customize)
+let config = {};
+try {
+  config = require("./config.json");
+} catch {
+  process.stderr.write(
+    "Warning: config.json not found. Copy config.json.example to config.json and customize.\n",
+  );
+}
+
 // Apache COMBINED log format regex
 const LOG_PATTERN =
   /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+) [^"]*" (\d+) (\d+|-) "([^"]*)" "([^"]*)"/;
 
-// Known bot IPs (Alibaba Cloud HK bot farm)
-const BLOCKED_IPS = new Set(["8.212.120.211", "8.212.14.230", "47.57.15.134"]);
-
-// Suspicious IP ranges (cloud providers commonly used for scraping)
-const SUSPICIOUS_IP_PATTERNS = [
-  /^8\.212\./, // Alibaba Cloud HK
-  /^47\.57\./, // Alibaba Cloud HK
-];
+const BLOCKED_IPS = new Set(config.blocked_ips ?? []);
+const SUSPICIOUS_IP_PATTERNS = (config.suspicious_ip_patterns ?? []).map(
+  (p) => new RegExp(p),
+);
+const OWN_DOMAINS = new Set(config.own_domains ?? []);
 
 const STATIC_EXTENSIONS = new Set([
   ".css",
@@ -43,11 +50,6 @@ const STATIC_EXTENSIONS = new Set([
   ".svg",
   ".webp",
   ".avif",
-]);
-const OWN_DOMAINS = new Set([
-  "jerodsanto.net",
-  "www.jerodsanto.net",
-  "blog.jerodsanto.net",
 ]);
 
 // Group multiple referrer hosts under a single display name.

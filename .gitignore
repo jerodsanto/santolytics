@@ -1,5 +1,7 @@
 node_modules/
 .claude/
+# Local config (copy config.json.example to config.json and customize)
+config.json
 # Generated files
 report.json
 report.html
