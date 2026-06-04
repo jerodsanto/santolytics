@@ -131,6 +131,17 @@
         font-weight: 700;
         color: #667eea;
       }
+      .stat-card .change {
+        font-size: 0.95rem;
+        font-weight: 600;
+        margin: 2px 0 2px;
+      }
+      .stat-card .change.positive {
+        color: #2ca02c;
+      }
+      .stat-card .change.negative {
+        color: #d62728;
+      }
       .stat-card .label {
         color: #666;
         font-size: 0.9rem;
@@ -370,6 +381,12 @@
         .stat-card .label {
           color: #999;
         }
+        .stat-card .change.positive {
+          color: #4ade80;
+        }
+        .stat-card .change.negative {
+          color: #f87171;
+        }
         .card {
           background: #1c1c30;
           box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -596,6 +613,24 @@
             };
           }
           return { start: earliestDate, end: latestDate };
+        };
+
+        // Equal-length window immediately preceding the given range, for
+        // period-over-period comparison. Returns null if it falls entirely
+        // before the available data.
+        const getPreviousRange = (startDate, endDate) => {
+          const dayMs = 86400000;
+          const start = new Date(startDate);
+          const end = new Date(endDate);
+          const lengthDays = Math.round((end - start) / dayMs) + 1;
+          const prevEnd = new Date(start.getTime() - dayMs);
+          const prevStart = new Date(
+            prevEnd.getTime() - (lengthDays - 1) * dayMs,
+          );
+          const toStr = (d) => d.toISOString().slice(0, 10);
+          const prevEndStr = toStr(prevEnd);
+          if (prevEndStr < earliestDate) return null;
+          return { start: toStr(prevStart), end: prevEndStr };
         };
 
         // Aggregate data across selected date range
@@ -1160,10 +1195,33 @@
               ? formatDate(startDate)
               : `${formatDate(startDate)} - ${formatDate(endDate)}`;
 
+          // Comparison against the equal-length preceding period
+          const prevRange = getPreviousRange(startDate, endDate);
+          const prevAgg = prevRange
+            ? aggregateData(prevRange.start, prevRange.end)
+            : null;
+          const fmtChange = (cur, prev) => {
+            if (prev == null) return "";
+            const diff = cur - prev;
+            const cls = diff >= 0 ? "positive" : "negative";
+            const sign = diff >= 0 ? "+" : "-";
+            return `<div class="change ${cls}">(${sign}${fmt(Math.abs(diff))})</div>`;
+          };
+
           // Stats cards
           const stats = [
-            { value: fmt(agg.visitorDays), label: "Visitor Sessions" },
-            { value: fmt(agg.hits), label: "Page Views" },
+            {
+              value: fmt(agg.visitorDays),
+              label: "Visitor Sessions",
+              change: prevAgg
+                ? fmtChange(agg.visitorDays, prevAgg.visitorDays)
+                : "",
+            },
+            {
+              value: fmt(agg.hits),
+              label: "Page Views",
+              change: prevAgg ? fmtChange(agg.hits, prevAgg.hits) : "",
+            },
             { value: fmtBytes(agg.bytes), label: "Bandwidth" },
             {
               value: "~" + fmt(data.rss_subscribers || 0),
@@ -1175,6 +1233,7 @@
               (s) => `
               <div class="stat-card">
                 <div class="value">${s.value}</div>
+                ${s.change || ""}
                 <div class="label">${s.label}</div>
               </div>
             `,
