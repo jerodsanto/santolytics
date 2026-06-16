@@ -55,7 +55,8 @@ const STATIC_EXTENSIONS = new Set([
 // Group multiple referrer hosts under a single display name.
 // Hosts should be lowercase and without "www." prefix.
 const REFERRER_GROUPS = {
-  Bing: ["bing.com"],
+  Baidu: ["baidu.net", "m.baidu.com"],
+  Bing: ["bing.com", "bing.net"],
   Bluesky: ["bsky.app", "go.bsky.app"],
   Changelog: ["changelog.com", "email.changelog.com"],
   DuckDuckGo: ["duckduckgo.com"],
@@ -67,6 +68,7 @@ const REFERRER_GROUPS = {
     "hnagg.com",
     "hacker-news.firebaseio.com",
   ],
+  Kagi: ["kagi.com"],
   LinkedIn: ["linkedin.com", "com.linkedin.android"],
   Lobsters: ["lobste.rs"],
   Mastodon: [
